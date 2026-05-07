@@ -1,0 +1,23 @@
+node_modules
+.next
+out
+dist
+build
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+prisma/dev.db
+prisma/dev.db-journal
+prisma/**/dev.db
+prisma/**/dev.db-journal
+**/dev.db
+**/dev.db-journal
+.vercel
+.turbo
+coverage
+tsconfig.tsbuildinfo
+
+# Private source materials (books, decks, client docs). Never commit copyrighted material.
+docs/sources/private/

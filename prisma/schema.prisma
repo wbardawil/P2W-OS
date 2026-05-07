@@ -1,0 +1,124 @@
+// Playing-to-Win OS — data model
+// The 5 cascade choices live as rows on CascadeChoice (one per box per Strategy).
+// Hypotheses are tagged by 1 of 7 Reverse-Engineering categories; Tests roll up to a Hypothesis.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String
+  createdAt     DateTime  @default(now())
+  strategies    Strategy[]
+  memberships   Membership[]
+  ownedTests    Test[]    @relation("SkepticOwner")
+  coachMessages CoachMessage[]
+}
+
+model Workspace {
+  id          String        @id @default(cuid())
+  name        String
+  createdAt   DateTime      @default(now())
+  members     Membership[]
+  strategies  Strategy[]
+}
+
+model Membership {
+  id          String    @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        String    @default("member") // owner | admin | member
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([userId, workspaceId])
+}
+
+model Strategy {
+  id           String          @id @default(cuid())
+  name         String
+  description  String?
+  ownerId      String
+  workspaceId  String?
+  parentId     String?         // nested cascade
+  status       String          @default("draft") // draft | live | archived
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  owner        User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  workspace    Workspace?      @relation(fields: [workspaceId], references: [id])
+  parent       Strategy?       @relation("NestedCascade", fields: [parentId], references: [id])
+  children     Strategy[]      @relation("NestedCascade")
+  choices      CascadeChoice[]
+  hypotheses   Hypothesis[]
+  coachThreads CoachThread[]
+}
+
+// One row per cascade box per strategy (max 5 rows / strategy).
+model CascadeChoice {
+  id            String    @id @default(cuid())
+  strategyId    String
+  box           String    // ASPIRATION | WHERE_TO_PLAY | HOW_TO_WIN | CAPABILITIES | MGMT_SYSTEMS
+  content       String    // the user's articulated choice (markdown)
+  checklistJson String    @default("{}") // JSON: per-criterion booleans, e.g. {"consumer_centric":true,...}
+  confidence    Int       @default(0)    // 0–100, computed from checklist coverage
+  updatedAt     DateTime  @updatedAt
+  strategy      Strategy  @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  @@unique([strategyId, box])
+}
+
+model Hypothesis {
+  id           String     @id @default(cuid())
+  strategyId   String
+  category     String     // SEGMENTS | STRUCTURE | CHANNELS | END_CUSTOMERS | CAPABILITIES | COSTS | REACTION
+  statement    String     // "What would have to be true: ..."
+  worry        Int        @default(3) // 1–5 — how worrisome is this condition
+  status       String     @default("open") // open | testing | validated | invalidated
+  notes        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  strategy     Strategy   @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  tests        Test[]
+}
+
+model Test {
+  id              String     @id @default(cuid())
+  hypothesisId    String
+  level           String     // GUERRILLA | SMALL_SCALE | DEFINITIVE
+  skepticOwnerId  String?
+  standardOfProof String     // skeptic's bar
+  design          String?    // how the test is run
+  status          String     @default("proposed") // proposed | designed | running | resolved
+  result          String?    // pass | fail | inconclusive
+  evidence        String?    // markdown notes / links
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  hypothesis      Hypothesis @relation(fields: [hypothesisId], references: [id], onDelete: Cascade)
+  skepticOwner    User?      @relation("SkepticOwner", fields: [skepticOwnerId], references: [id])
+}
+
+model CoachThread {
+  id         String         @id @default(cuid())
+  strategyId String
+  topic      String         @default("general") // aspiration | wtp | htw | reverse_engineering | general
+  createdAt  DateTime       @default(now())
+  strategy   Strategy       @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  messages   CoachMessage[]
+}
+
+model CoachMessage {
+  id        String      @id @default(cuid())
+  threadId  String
+  userId    String?
+  role      String      // user | assistant | system
+  content   String
+  createdAt DateTime    @default(now())
+  thread    CoachThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user      User?       @relation(fields: [userId], references: [id])
+}
