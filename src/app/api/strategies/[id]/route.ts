@@ -2,24 +2,21 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-
-async function loadOwned(id: string, userId: string) {
-  const s = await prisma.strategy.findFirst({ where: { id, ownerId: userId } });
-  if (!s) return null;
-  return s;
-}
+import { strategyWithAccess } from "@/lib/workspace";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await ctx.params;
-  const strategy = await prisma.strategy.findFirst({
-    where: { id, ownerId: user.id },
+  const access = await strategyWithAccess(id, user.id);
+  if (!access) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const strategy = await prisma.strategy.findUnique({
+    where: { id },
     include: {
       choices: true,
       hypotheses: { include: { tests: true }, orderBy: { worry: "desc" } },
+      workspace: { select: { id: true, name: true } },
     },
   });
-  if (!strategy) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json(strategy);
 }
 
@@ -32,8 +29,7 @@ const patchSchema = z.object({
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await ctx.params;
-  const owned = await loadOwned(id, user.id);
-  if (!owned) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!(await strategyWithAccess(id, user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const body = await req.json().catch(() => null);
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Invalid" }, { status: 400 });
@@ -44,8 +40,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await ctx.params;
-  const owned = await loadOwned(id, user.id);
-  if (!owned) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!(await strategyWithAccess(id, user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await prisma.strategy.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

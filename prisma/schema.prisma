@@ -21,6 +21,7 @@ model User {
   memberships   Membership[]
   ownedTests    Test[]    @relation("SkepticOwner")
   coachMessages CoachMessage[]
+  invitesSent   Invite[]  @relation("InviteCreator")
 }
 
 model Workspace {
@@ -29,6 +30,7 @@ model Workspace {
   createdAt   DateTime      @default(now())
   members     Membership[]
   strategies  Strategy[]
+  invites     Invite[]
 }
 
 model Membership {
@@ -36,9 +38,27 @@ model Membership {
   userId      String
   workspaceId String
   role        String    @default("member") // owner | admin | member
+  createdAt   DateTime  @default(now())
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   @@unique([userId, workspaceId])
+}
+
+model Invite {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  email        String
+  role         String    @default("member")
+  token        String    @unique
+  invitedById  String
+  status       String    @default("pending") // pending | accepted | revoked
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+  acceptedAt   DateTime?
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy    User      @relation("InviteCreator", fields: [invitedById], references: [id])
+  @@index([email, status])
+  @@index([workspaceId, status])
 }
 
 model Strategy {
@@ -46,18 +66,19 @@ model Strategy {
   name         String
   description  String?
   ownerId      String
-  workspaceId  String?
+  workspaceId  String
   parentId     String?         // nested cascade
   status       String          @default("draft") // draft | live | archived
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
   owner        User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  workspace    Workspace?      @relation(fields: [workspaceId], references: [id])
+  workspace    Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   parent       Strategy?       @relation("NestedCascade", fields: [parentId], references: [id])
   children     Strategy[]      @relation("NestedCascade")
   choices      CascadeChoice[]
   hypotheses   Hypothesis[]
   coachThreads CoachThread[]
+  @@index([workspaceId])
 }
 
 // One row per cascade box per strategy (max 5 rows / strategy).

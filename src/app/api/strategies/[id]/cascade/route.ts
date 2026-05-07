@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { strategyWithAccess } from "@/lib/workspace";
 import { CASCADE_META, CASCADE_ORDER, computeConfidence, type CascadeBox } from "@/lib/framework";
 
 const updateSchema = z.object({
@@ -13,8 +14,7 @@ const updateSchema = z.object({
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await ctx.params;
-  const strategy = await prisma.strategy.findFirst({ where: { id, ownerId: user.id } });
-  if (!strategy) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!(await strategyWithAccess(id, user.id))) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const body = await req.json().catch(() => null);
   const parsed = updateSchema.safeParse(body);

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { TEST_LEVELS } from "@/lib/framework";
 
+type Member = { id: string; name: string | null; email: string };
+
 type T = {
   id: string;
   level: string;
@@ -13,6 +15,7 @@ type T = {
   result: string | null;
   evidence: string | null;
   skepticOwner: { name: string | null; email: string } | null;
+  skepticOwnerId?: string | null;
 };
 
 type H = {
@@ -34,33 +37,64 @@ const STATUS_NEXT: Record<string, string> = {
 export default function TestManager({
   strategyId,
   hypotheses,
+  members,
 }: {
   strategyId: string;
   hypotheses: H[];
+  members: Member[];
 }) {
   const router = useRouter();
   const [items, setItems] = useState<H[]>(hypotheses);
   const [draftFor, setDraftFor] = useState<string | null>(null);
-  const [draft, setDraft] = useState({ level: "GUERRILLA", standardOfProof: "", design: "" });
+  const [draft, setDraft] = useState<{ level: string; standardOfProof: string; design: string; skepticOwnerId: string }>({
+    level: "GUERRILLA",
+    standardOfProof: "",
+    design: "",
+    skepticOwnerId: "",
+  });
+
+  function memberLabel(m: Member) {
+    return m.name ? `${m.name} (${m.email})` : m.email;
+  }
 
   async function addTest(hypothesisId: string) {
     if (!draft.standardOfProof.trim()) return;
+    const payload: Record<string, unknown> = {
+      hypothesisId,
+      level: draft.level,
+      standardOfProof: draft.standardOfProof,
+      design: draft.design,
+    };
+    if (draft.skepticOwnerId) payload.skepticOwnerId = draft.skepticOwnerId;
     const res = await fetch(`/api/strategies/${strategyId}/tests`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ hypothesisId, ...draft }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) return;
     const created = await res.json();
+    const skeptic = draft.skepticOwnerId
+      ? members.find((m) => m.id === draft.skepticOwnerId) ?? null
+      : null;
     setItems((prev) =>
       prev.map((h) =>
         h.id === hypothesisId
-          ? { ...h, status: "testing", tests: [{ ...created, skepticOwner: null }, ...h.tests] }
+          ? {
+              ...h,
+              status: "testing",
+              tests: [
+                {
+                  ...created,
+                  skepticOwner: skeptic ? { name: skeptic.name, email: skeptic.email } : null,
+                },
+                ...h.tests,
+              ],
+            }
           : h
       )
     );
     setDraftFor(null);
-    setDraft({ level: "GUERRILLA", standardOfProof: "", design: "" });
+    setDraft({ level: "GUERRILLA", standardOfProof: "", design: "", skepticOwnerId: "" });
     router.refresh();
   }
 
@@ -129,6 +163,20 @@ export default function TestManager({
                 </select>
               </div>
               <div>
+                <label className="label">Skeptic owner</label>
+                <select
+                  className="input mt-1"
+                  value={draft.skepticOwnerId}
+                  onChange={(e) => setDraft({ ...draft, skepticOwnerId: e.target.value })}
+                >
+                  <option value="">(unassigned)</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>{memberLabel(m)}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">The most skeptical person should own the test and set the bar.</p>
+              </div>
+              <div className="sm:col-span-2">
                 <label className="label">Standard of proof (skeptic's bar)</label>
                 <input
                   className="input mt-1"
@@ -164,6 +212,9 @@ export default function TestManager({
                         {t.result}
                       </span>
                     )}
+                    <span className="ml-auto text-slate-500">
+                      Skeptic: {t.skepticOwner ? (t.skepticOwner.name || t.skepticOwner.email) : "unassigned"}
+                    </span>
                   </div>
                   <p className="mt-2 text-sm"><strong>Bar:</strong> {t.standardOfProof}</p>
                   {t.design && <p className="mt-1 text-sm text-slate-600"><strong>Design:</strong> {t.design}</p>}
@@ -174,6 +225,23 @@ export default function TestManager({
                     onBlur={(e) => patchTest(t.id, h.id, { evidence: e.target.value })}
                   />
                   <div className="mt-2 flex flex-wrap gap-2">
+                    <select
+                      className="input w-44"
+                      value={t.skepticOwnerId ?? ""}
+                      onChange={(e) => {
+                        const id = e.target.value || null;
+                        const m = id ? members.find((mm) => mm.id === id) : null;
+                        patchTest(t.id, h.id, {
+                          skepticOwnerId: id,
+                          skepticOwner: m ? { name: m.name, email: m.email } : null,
+                        });
+                      }}
+                    >
+                      <option value="">(no skeptic)</option>
+                      {members.map((m) => (
+                        <option key={m.id} value={m.id}>{memberLabel(m)}</option>
+                      ))}
+                    </select>
                     <select
                       className="input w-36"
                       value={t.status}

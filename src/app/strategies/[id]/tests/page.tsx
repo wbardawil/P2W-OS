@@ -2,14 +2,17 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { strategyWithAccess } from "@/lib/workspace";
 import { TEST_LEVELS } from "@/lib/framework";
 import TestManager from "./TestManager";
 
 export default async function TestsPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const strategy = await prisma.strategy.findFirst({
-    where: { id, ownerId: user.id },
+  const access = await strategyWithAccess(id, user.id);
+  if (!access) notFound();
+  const strategy = await prisma.strategy.findUnique({
+    where: { id },
     include: {
       hypotheses: {
         include: {
@@ -20,6 +23,12 @@ export default async function TestsPage({ params }: { params: Promise<{ id: stri
     },
   });
   if (!strategy) notFound();
+  const members = await prisma.membership.findMany({
+    where: { workspaceId: strategy.workspaceId },
+    include: { user: { select: { id: true, name: true, email: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  const memberOptions = members.map((m) => ({ id: m.user.id, name: m.user.name, email: m.user.email }));
 
   return (
     <div>
@@ -43,6 +52,7 @@ export default async function TestsPage({ params }: { params: Promise<{ id: stri
 
       <TestManager
         strategyId={strategy.id}
+        members={memberOptions}
         hypotheses={strategy.hypotheses.map((h) => ({
           id: h.id,
           category: h.category,
@@ -57,6 +67,7 @@ export default async function TestsPage({ params }: { params: Promise<{ id: stri
             status: t.status,
             result: t.result,
             evidence: t.evidence,
+            skepticOwnerId: t.skepticOwnerId,
             skepticOwner: t.skepticOwner ? { name: t.skepticOwner.name, email: t.skepticOwner.email } : null,
           })),
         }))}

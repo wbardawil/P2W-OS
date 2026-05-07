@@ -2,15 +2,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { strategyWithAccess } from "@/lib/workspace";
 import { CASCADE_META, CASCADE_ORDER } from "@/lib/framework";
 import CascadeBoard from "./CascadeBoard";
 
 export default async function StrategyPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const strategy = await prisma.strategy.findFirst({
-    where: { id, ownerId: user.id },
-    include: { choices: true, hypotheses: { include: { tests: true } } },
+  if (!(await strategyWithAccess(id, user.id))) notFound();
+  const strategy = await prisma.strategy.findUnique({
+    where: { id },
+    include: {
+      choices: true,
+      hypotheses: { include: { tests: true } },
+      workspace: { select: { id: true, name: true } },
+    },
   });
   if (!strategy) notFound();
 
@@ -31,6 +37,7 @@ export default async function StrategyPage({ params }: { params: Promise<{ id: s
     <div>
       <div className="flex items-start justify-between gap-4">
         <div>
+          <Link href={`/workspaces/${strategy.workspace.id}/settings`} className="text-xs text-slate-500 hover:underline">{strategy.workspace.name}</Link>
           <h1 className="text-2xl font-bold">{strategy.name}</h1>
           {strategy.description && <p className="mt-1 max-w-2xl text-sm text-slate-600">{strategy.description}</p>}
           <div className="mt-2 flex items-center gap-3 text-xs text-slate-500">

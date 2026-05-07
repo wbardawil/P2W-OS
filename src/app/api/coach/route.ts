@@ -3,6 +3,7 @@ import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { strategyWithAccess } from "@/lib/workspace";
 import { anthropic, MODEL, buildSystemBlocks } from "@/lib/claude";
 import { CASCADE_META, RE_CATEGORIES } from "@/lib/framework";
 
@@ -44,8 +45,11 @@ export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid" }, { status: 400 });
 
-  const strategy = await prisma.strategy.findFirst({
-    where: { id: parsed.data.strategyId, ownerId: user.id },
+  if (!(await strategyWithAccess(parsed.data.strategyId, user.id))) {
+    return NextResponse.json({ error: "Strategy not found" }, { status: 404 });
+  }
+  const strategy = await prisma.strategy.findUnique({
+    where: { id: parsed.data.strategyId },
     include: { choices: true, hypotheses: { orderBy: { worry: "desc" }, take: 30 } },
   });
   if (!strategy) return NextResponse.json({ error: "Strategy not found" }, { status: 404 });

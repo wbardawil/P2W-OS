@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { userWorkspaceIds } from "@/lib/workspace";
 import { CASCADE_META } from "@/lib/framework";
 
 export default async function StrategiesPage() {
   const user = await requireUser();
+  const wsIds = await userWorkspaceIds(user.id);
   const strategies = await prisma.strategy.findMany({
-    where: { ownerId: user.id },
+    where: { workspaceId: { in: wsIds } },
     orderBy: { updatedAt: "desc" },
-    include: { choices: true, hypotheses: true },
+    include: { choices: true, hypotheses: true, workspace: { select: { id: true, name: true } } },
   });
 
   return (
@@ -35,6 +37,7 @@ export default async function StrategiesPage() {
                     <div className="font-semibold">{s.name}</div>
                     <span className="pill-ghost">{s.status}</span>
                   </div>
+                  <div className="mt-1 text-xs text-slate-400">{s.workspace.name}</div>
                   {s.description && <p className="mt-1 text-sm text-slate-600 line-clamp-2">{s.description}</p>}
                   <div className="mt-3 text-xs text-slate-500">
                     {filled}/{Object.keys(CASCADE_META).length} cascade boxes filled · {s.hypotheses.length} hypotheses

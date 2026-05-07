@@ -2,14 +2,16 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { strategyWithAccess } from "@/lib/workspace";
 import { RE_CATEGORIES } from "@/lib/framework";
 import HypothesisManager from "./HypothesisManager";
 
 export default async function HypothesesPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const strategy = await prisma.strategy.findFirst({
-    where: { id, ownerId: user.id },
+  if (!(await strategyWithAccess(id, user.id))) notFound();
+  const strategy = await prisma.strategy.findUnique({
+    where: { id },
     include: { hypotheses: { include: { tests: true }, orderBy: [{ worry: "desc" }, { createdAt: "desc" }] } },
   });
   if (!strategy) notFound();

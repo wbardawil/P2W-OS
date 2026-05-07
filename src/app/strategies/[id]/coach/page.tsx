@@ -2,13 +2,15 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { strategyWithAccess } from "@/lib/workspace";
 import CoachChat from "./CoachChat";
 
 export default async function CoachPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const strategy = await prisma.strategy.findFirst({
-    where: { id, ownerId: user.id },
+  if (!(await strategyWithAccess(id, user.id))) notFound();
+  const strategy = await prisma.strategy.findUnique({
+    where: { id },
     include: {
       coachThreads: { orderBy: { createdAt: "desc" }, take: 1, include: { messages: { orderBy: { createdAt: "asc" } } } },
     },

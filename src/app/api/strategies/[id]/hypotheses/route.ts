@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { strategyWithAccess } from "@/lib/workspace";
 import { RE_CATEGORIES, type ReCategory } from "@/lib/framework";
 
 const createSchema = z.object({
@@ -20,7 +21,7 @@ const patchSchema = z.object({
 });
 
 async function ownsStrategy(strategyId: string, userId: string) {
-  return prisma.strategy.findFirst({ where: { id: strategyId, ownerId: userId } });
+  return strategyWithAccess(strategyId, userId);
 }
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {

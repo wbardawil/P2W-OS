@@ -23,6 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {session?.user ? (
                 <>
                   <Link href="/strategies" className="btn-ghost">Strategies</Link>
+                  <Link href="/workspaces" className="btn-ghost">Workspaces</Link>
                   <span className="text-slate-500">{session.user.email}</span>
                   <form action={async () => { "use server"; await signOut({ redirectTo: "/" }); }}>
                     <button className="btn-ghost">Sign out</button>

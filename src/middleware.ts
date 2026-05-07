@@ -9,7 +9,9 @@ export default auth((req) => {
   const isAuthed = !!req.auth?.user;
   const protectedPath =
     pathname.startsWith("/strategies") ||
+    pathname.startsWith("/workspaces") ||
     pathname.startsWith("/api/strategies") ||
+    pathname.startsWith("/api/workspaces") ||
     pathname.startsWith("/api/coach");
   if (protectedPath && !isAuthed) {
     const url = req.nextUrl.clone();
@@ -21,5 +23,11 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/strategies/:path*", "/api/strategies/:path*", "/api/coach/:path*"],
+  matcher: [
+    "/strategies/:path*",
+    "/workspaces/:path*",
+    "/api/strategies/:path*",
+    "/api/workspaces/:path*",
+    "/api/coach/:path*",
+  ],
 };
