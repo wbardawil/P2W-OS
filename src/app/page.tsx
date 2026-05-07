@@ -9,6 +9,9 @@ export default function Landing() {
         five cascade choices, log "what would have to be true" hypotheses, run skeptic-led tests,
         and get a Claude-powered coach that holds you to the framework.
       </p>
+      <p className="mt-2 text-sm text-slate-500">
+        Built for industry-agnostic leadership teams in the $10M–$150M revenue band.
+      </p>
       <div className="mt-8 flex gap-3">
         <Link href="/signup" className="btn-primary">Create your first strategy</Link>
         <Link href="/signin" className="btn-ghost">Sign in</Link>

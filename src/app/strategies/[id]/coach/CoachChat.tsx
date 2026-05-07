@@ -5,10 +5,12 @@ import { useState } from "react";
 type Msg = { role: string; content: string };
 
 const QUICK_PROMPTS = [
-  { label: "Critique my Aspiration", prompt: "Review my Winning Aspiration. Is it consumer-centric, competitive, specific, and ambitious? Where does it collapse?" },
-  { label: "WTP / HTW reinforcement", prompt: "Are my Where-to-Play and How-to-Win tightly bound? Where do they fail to reinforce each other?" },
-  { label: "Run a Happy Story", prompt: "Walk me through the 'Happy Story' exercise. Ask me one question at a time, then list what would have to be true across the 7 RE categories." },
-  { label: "Stress-test", prompt: "Play the most skeptical board member. What's the single condition most likely to be untrue, and what test would you demand?" },
+  { label: "Critique my Aspiration", prompt: "Review my Winning Aspiration. Is it consumer-centric, competitive, specific, and ambitious — or does it slip into the Olay-before financial-only trap? Where does it collapse?" },
+  { label: "WTP / HTW reinforcement", prompt: "Are my Where-to-Play and How-to-Win tightly bound? Use the Olay-after exemplar as a comparison: do all four WTP dimensions (customer / channel / product / geography) get answered, and does HTW name a structural move?" },
+  { label: "Run a Happy Story", prompt: "Walk me through the 'Happy Story' exercise. Ask me one question at a time, then list what would have to be true across the 7 RE categories. Calibrate to a 50–500 person company." },
+  { label: "Stress-test", prompt: "Play the most skeptical board member of a $10M–$150M company. What's the single condition most likely to be untrue, and what 4–12 week Guerrilla or Small-scale test would you demand before another dollar is spent?" },
+  { label: "What am I NOT doing?", prompt: "Force my trade-offs. Based on my Where-to-Play, what am I implicitly choosing NOT to do — and is that explicit enough that the next budget cycle will respect it?" },
+  { label: "Cost or differentiation?", prompt: "Read my How-to-Win. Am I trying to be both low-cost and differentiated? Pick one path and tell me what the other implies I'd need to give up." },
 ];
 
 export default function CoachChat({
